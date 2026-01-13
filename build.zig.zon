@@ -1,0 +1,23 @@
+.{
+    .name = .logo,
+    .version = "0.1.0",
+    .fingerprint = 0xe48e9a13859d0926,
+    .minimum_zig_version = "0.15.2",
+
+    .dependencies = .{
+        .e_jerk_gpu = .{
+            .url = "git+https://github.com/e-jerk/gpu#v0.1.0",
+            .hash = "e_jerk_gpu-0.1.0-FyPePJLqAAAgxAo6-HcdPgAsQdxgJCQfuoqoco1-By9U",
+        },
+        .zig_metal = .{
+            .url = "git+https://github.com/binoculars/zig-metal#main",
+            .hash = "N-V-__8AAPisPgBOnobLBlpfNHrw9K83kxf1I1S98aQ5-A1c",
+        },
+    },
+
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
