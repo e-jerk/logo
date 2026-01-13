@@ -33,12 +33,12 @@ pub fn main() !void {
     // Config based on mode
     const width: u32 = if (animated) 512 else 500;
     const height: u32 = width;
-    const num_frames: u32 = if (animated) 60 else 1;
+    const num_frames: u32 = if (animated) 30 else 1;  // Half frames, will ping-pong
     const fps: u16 = 60;
     const frame_time: f32 = if (animated) 0.0 else 1.0;
 
     if (animated) {
-        std.debug.print("Generating {d}x{d} animated logo ({d} frames @ {d} fps)...\n", .{ width, height, num_frames, fps });
+        std.debug.print("Generating {d}x{d} animated logo ({d} frames, ping-pong @ {d} fps)...\n", .{ width, height, num_frames, fps });
     } else {
         std.debug.print("Generating {d}x{d} static logo...\n", .{ width, height });
     }
@@ -250,19 +250,32 @@ fn writeApng(allocator: std.mem.Allocator, path: []const u8, frames: [][]u8, wid
     ihdr[12] = 0; // interlace method
     try writeChunk(allocator, &png_data, "IHDR", &ihdr);
 
+    // Ping-pong: forward (0 to N-1) + reverse (N-2 to 1) = 2N-2 total frames
+    const total_frames: u32 = @intCast(frames.len * 2 - 2);
+
     // acTL chunk (animation control) - APNG extension
     var actl: [8]u8 = undefined;
-    std.mem.writeInt(u32, actl[0..4], @intCast(frames.len), .big); // num_frames
+    std.mem.writeInt(u32, actl[0..4], total_frames, .big); // num_frames
     std.mem.writeInt(u32, actl[4..8], 0, .big); // num_plays (0 = infinite)
     try writeChunk(allocator, &png_data, "acTL", &actl);
 
     var sequence_number: u32 = 0;
+    var output_frame_idx: u32 = 0;
 
     const raw_size = height * (1 + width * 4);
     var raw_data = try allocator.alloc(u8, raw_size);
     defer allocator.free(raw_data);
 
-    for (frames, 0..) |frame, frame_idx| {
+    // Write frames in ping-pong order: 0, 1, 2, ..., N-1, N-2, N-3, ..., 1
+    for (0..total_frames) |i| {
+        // Calculate source frame index for ping-pong
+        const source_idx: usize = if (i < frames.len)
+            i  // Forward: 0, 1, 2, ..., N-1
+        else
+            frames.len * 2 - 2 - i;  // Reverse: N-2, N-3, ..., 1
+
+        const frame = frames[source_idx];
+
         // fcTL chunk (frame control)
         var fctl: [26]u8 = undefined;
         std.mem.writeInt(u32, fctl[0..4], sequence_number, .big);
@@ -291,7 +304,7 @@ fn writeApng(allocator: std.mem.Allocator, path: []const u8, frames: [][]u8, wid
         defer compressed.deinit(allocator);
         try zlibCompress(allocator, &compressed, raw_data);
 
-        if (frame_idx == 0) {
+        if (output_frame_idx == 0) {
             try writeChunk(allocator, &png_data, "IDAT", compressed.items);
         } else {
             var fdat = std.ArrayListUnmanaged(u8){};
@@ -305,6 +318,7 @@ fn writeApng(allocator: std.mem.Allocator, path: []const u8, frames: [][]u8, wid
 
             try writeChunk(allocator, &png_data, "fdAT", fdat.items);
         }
+        output_frame_idx += 1;
     }
 
     // IEND chunk
