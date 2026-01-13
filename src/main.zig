@@ -250,8 +250,9 @@ fn writeApng(allocator: std.mem.Allocator, path: []const u8, frames: [][]u8, wid
     ihdr[12] = 0; // interlace method
     try writeChunk(allocator, &png_data, "IHDR", &ihdr);
 
-    // Ping-pong: forward (0 to N-1) + reverse (N-2 to 1) = 2N-2 total frames
-    const total_frames: u32 = @intCast(frames.len * 2 - 2);
+    // Ping-pong: 3x first frame + forward (0 to N-1) + 3x last frame + reverse (N-2 to 1)
+    const delay_frames: u32 = 3;  // Show first/last frame 3 times
+    const total_frames: u32 = @intCast(delay_frames + frames.len + delay_frames + frames.len - 2);
 
     // acTL chunk (animation control) - APNG extension
     var actl: [8]u8 = undefined;
@@ -266,13 +267,20 @@ fn writeApng(allocator: std.mem.Allocator, path: []const u8, frames: [][]u8, wid
     var raw_data = try allocator.alloc(u8, raw_size);
     defer allocator.free(raw_data);
 
-    // Write frames in ping-pong order: 0, 1, 2, ..., N-1, N-2, N-3, ..., 1
+    // Write frames: 3x frame 0, forward, 3x last frame, reverse
+    const forward_end = delay_frames + frames.len;
+    const end_delay_end = forward_end + delay_frames;
+
     for (0..total_frames) |i| {
-        // Calculate source frame index for ping-pong
-        const source_idx: usize = if (i < frames.len)
-            i  // Forward: 0, 1, 2, ..., N-1
+        // Calculate source frame index
+        const source_idx: usize = if (i < delay_frames)
+            0  // Start delay: show first frame 3 times
+        else if (i < forward_end)
+            i - delay_frames  // Forward: 0, 1, 2, ..., N-1
+        else if (i < end_delay_end)
+            frames.len - 1  // End delay: show last frame 3 times
         else
-            frames.len * 2 - 2 - i;  // Reverse: N-2, N-3, ..., 1
+            end_delay_end + frames.len - 2 - i;  // Reverse: N-2, N-3, ..., 1
 
         const frame = frames[source_idx];
 
