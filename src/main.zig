@@ -33,7 +33,7 @@ pub fn main() !void {
     // Config based on mode
     const width: u32 = if (animated) 512 else 500;
     const height: u32 = width;
-    const num_frames: u32 = if (animated) 30 else 1;  // Half frames, will ping-pong
+    const num_frames: u32 = if (animated) 61 else 1;  // Renders 61, ping-pong produces 120 total
     const fps: u16 = 60;
     const frame_time: f32 = if (animated) 0.0 else 1.0;
 

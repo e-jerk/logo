@@ -1,1 +1,2 @@
+*.png filter=lfs diff=lfs merge=lfs -text
 logo-animated.png filter=lfs diff=lfs merge=lfs -text
