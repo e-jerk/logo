@@ -54,4 +54,24 @@ pub fn build(b: *std.Build) void {
 
     const run_step = b.step("run", "Generate the logo");
     run_step.dependOn(&run_cmd.step);
+
+    // Test step - verifies Metal shader compiles
+    const tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/tests.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "metal", .module = zig_metal_module },
+                .{ .name = "metal_shader", .module = metal_shader_module },
+            },
+        }),
+    });
+
+    tests.linkFramework("Foundation");
+    tests.linkFramework("Metal");
+
+    const run_tests = b.addRunArtifact(tests);
+    const test_step = b.step("test", "Run shader compilation tests");
+    test_step.dependOn(&run_tests.step);
 }
